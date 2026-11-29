@@ -92,6 +92,47 @@ input[dir=ltr]{text-align:left}
 .badge.c{background:var(--free-bg);color:var(--free-fg)}
 .badge.x{background:var(--busy-bg);color:var(--busy-fg)}
 @media (max-width:520px){.pr{grid-template-columns:1fr 1fr}.pr .nm{grid-column:1/-1}}
+
+/* ---- responsive ---- */
+#msg:empty{display:none}
+#main{display:grid;gap:16px;min-width:0}
+.days{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.day{scroll-snap-align:start;min-height:60px}
+.chip,.btn{min-height:40px}
+.btn.small{min-height:34px}
+.slot{min-height:56px;align-content:center}
+.grid{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}
+.row .acts .btn{flex:1 1 auto}
+@media (max-width:640px){
+  body{padding-block:14px 36px}
+  h1{font-size:21px}
+  .card{padding:13px;border-radius:12px}
+  .stat b{font-size:19px}
+  .sheet{padding:0}
+  .sheet .panel{max-width:none;border-radius:16px 16px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom,0px));max-height:92vh}
+  input{font-size:16px;padding:11px}
+}
+@media (min-width:900px){
+  body{padding-block:32px 64px;font-size:16px}
+  .wrap{max-width:1080px;gap:22px}
+  h1{font-size:30px}
+  h2{font-size:19px}
+  .card{padding:22px;gap:16px}
+  #main{grid-template-columns:minmax(0,1fr) 340px;align-items:start;gap:20px}
+  #main>.days,#main>.pitchbar,#main>.tabs,#main>.stats,#main>.legend,#main>.muted,#main>.empty{grid-column:1/-1}
+  #main.own{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #main>.card:first-of-type:last-of-type{grid-column:1/-1}
+  .days{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));overflow:visible;gap:6px}
+  .day{min-width:0;padding:9px 4px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+  .slot{min-height:62px}
+  .slot:not(:disabled):hover{filter:brightness(.96);transform:translateY(-1px)}
+  .slot{transition:transform .12s,filter .12s}
+  .chip:hover,.day:hover{border-color:var(--accent)}
+  .sheet{align-items:center}
+  .sheet .panel{max-width:480px;padding:24px}
+}
+@media (min-width:1200px){.grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -135,7 +176,7 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
   var sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 
   var today=ymd(new Date()),days=[];for(var i=0;i<15;i++){days.push(new Date(Date.now()+i*864e5))}
-  var S={date:today,pitch:null,pitches:[],settings:{venue:'حجز الملاعب',instapay:'',telegram:'',deposit:'',hold_minutes:30},
+  var S={acc:{all:false,ids:[]},date:today,pitch:null,pitches:[],settings:{venue:'حجز الملاعب',instapay:'',telegram:'',deposit:'',hold_minutes:30},
     slots:{},bookings:{},loaded:false,owner:false,mode:'customer',otab:'day',mine:store('mine')||[],mineStatus:{}};
   function key(p,d,h){return p+'_'+d+'_'+h}
 
@@ -160,6 +201,8 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     }
     S.loaded=true;
   }
+  function myPitches(){return S.acc.all?S.pitches:S.pitches.filter(function(p){return S.acc.ids.indexOf(p.id)>-1})}
+  async function loadAccess(){var r=await sb.rpc('pb_my_access');if(r.error||!r.data)return false;S.acc={all:!!r.data.all,ids:r.data.ids||[]};return S.acc.all||S.acc.ids.length>0}
   var busy=false;
   async function refresh(full){
     if(busy)return;busy=true;
@@ -176,7 +219,7 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     $('#topbtn').innerHTML=tb;
     if(!S.loaded)return;
     if(!S.pitches.length){$('#main').innerHTML='<div class="empty">المواعيد لسه ما اتضافتش.</div>';return}
-    $('#main').innerHTML=(S.owner&&S.mode==='owner')?ownerView():customerView();
+    $('#main').className=(S.owner&&S.mode==='owner')?'own':'';$('#main').innerHTML=(S.owner&&S.mode==='owner')?ownerView():customerView();
   }
   function daysBar(){return '<div class="days" role="group" aria-label="اليوم">'+days.map(function(d){var k=ymd(d);return '<button class="day" data-day="'+k+'" aria-pressed="'+(k===S.date)+'"><span>'+(k===today?'النهارده':esc(dayName(d)))+'</span><b>'+esc(dayNum(d))+'</b><span>'+esc(monName(d))+'</span></button>'}).join('')+'</div>'}
   var legend='<div class="legend"><span><i style="background:var(--free-bg)"></i>متاح</span><span><i style="background:var(--pend-bg)"></i>مستني تأكيد</span><span><i style="background:var(--busy-bg)"></i>محجوز</span></div>';
@@ -209,13 +252,13 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     var all=Object.keys(S.bookings).map(function(k){return S.bookings[k]});
     var pend=all.filter(function(b){return b.status==='pending'});
     var tod=all.filter(function(b){return b.day===today&&b.status==='confirmed'}).length;
-    var h='<div class="stats"><div class="stat"><b>'+nAr(tod)+'</b><span>محجوز النهارده</span></div><div class="stat"><b>'+nAr(pend.length)+'</b><span>طلبات مستنية</span></div><div class="stat"><b>'+nAr(S.pitches.length)+'</b><span>عدد الملاعب</span></div></div>';
-    h+='<div class="tabs"><button class="chip" data-otab="day" aria-pressed="'+(S.otab==='day')+'">اليوم</button><button class="chip" data-otab="pend" aria-pressed="'+(S.otab==='pend')+'">الطلبات'+(pend.length?' ('+nAr(pend.length)+')':'')+'</button><button class="btn ghost small" data-act="settings" style="margin-inline-start:auto">الإعدادات</button></div>';
+    var h='<div class="stats"><div class="stat"><b>'+nAr(tod)+'</b><span>محجوز النهارده</span></div><div class="stat"><b>'+nAr(pend.length)+'</b><span>طلبات مستنية</span></div><div class="stat"><b>'+nAr(myPitches().length)+'</b><span>عدد الملاعب</span></div></div>';
+    h+='<div class="tabs"><button class="chip" data-otab="day" aria-pressed="'+(S.otab==='day')+'">اليوم</button><button class="chip" data-otab="pend" aria-pressed="'+(S.otab==='pend')+'">الطلبات'+(pend.length?' ('+nAr(pend.length)+')':'')+'</button>'+(S.acc.all?'<button class="btn ghost small" data-act="settings" style="margin-inline-start:auto">الإعدادات</button>':'')+'</div>';
     if(S.otab==='pend'){
       h+='<section class="card"><h2>طلبات مستنية تأكيد</h2>'+(pend.length?pend.map(pendRow).join(''):'<div class="empty">مفيش طلبات دلوقتي.</div>')+'</section>';
     }else{
       h+=daysBar();
-      S.pitches.forEach(function(p){h+='<section class="card"><div class="pitchhead"><h2>'+esc(p.name)+'</h2><span class="price">'+(p.price?nAr(p.price)+' جنيه للساعة':'')+'</span></div>'+gridFor(p,true)+'</section>'});
+      myPitches().forEach(function(p){h+='<section class="card"><div class="pitchhead"><h2>'+esc(p.name)+'</h2><span class="price">'+(p.price?nAr(p.price)+' جنيه للساعة':'')+'</span></div>'+gridFor(p,true)+'</section>'});
       h+=legend+'<div class="muted" style="font-size:13px">دوس على معاد فاضي عشان تحجزه لحد اتفقت معاه، أو على معاد محجوز عشان تأكده أو تلغيه.</div>';
     }
     return h;
@@ -321,8 +364,8 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
       var btn=$('#l-go');btn.disabled=true;$('#l-err').textContent='';
       var r=await sb.auth.signInWithPassword({email:$('#l-mail').value.trim(),password:$('#l-pass').value});
       if(r.error){$('#l-err').textContent='الإيميل أو الباسورد غلط.';btn.disabled=false;return}
-      var a=await sb.rpc('pb_is_admin');
-      if(!a.data){await sb.auth.signOut();$('#l-err').textContent='الحساب ده مش أدمن.';btn.disabled=false;return}
+      var okAcc=await loadAccess();
+      if(!okAcc){await sb.auth.signOut();$('#l-err').textContent='الحساب ده مش أدمن.';btn.disabled=false;return}
       S.owner=true;S.mode='owner';closeSheet();location.hash='owner';await refresh(true);
     }
     $('#l-go').onclick=go;$('#l-pass').onkeydown=function(e){if(e.key==='Enter')go()};
@@ -338,7 +381,7 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     if(d.pitchPick){S.pitch=Number(d.pitchPick);render();return}
     if(d.otab){S.otab=d.otab;render();return}
     if(d.act==='settings'){settingsSheet();return}
-    if(d.act==='logout'){await sb.auth.signOut();S.owner=false;S.mode='customer';S.loaded=false;location.hash='';await refresh(false);return}
+    if(d.act==='logout'){await sb.auth.signOut();S.owner=false;S.acc={all:false,ids:[]};S.mode='customer';S.loaded=false;location.hash='';await refresh(false);return}
     if(d.delpitch){
       if(d.sure!=='1'){t.dataset.sure='1';t.textContent='متأكد؟';return}
       var r=await sb.from('pb_pitches').delete().eq('id',d.delpitch);if(!r.error){await refresh(true);settingsSheet()}return}
@@ -357,7 +400,7 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
   (async function(){
     try{
       var s=await sb.auth.getSession();
-      if(s.data&&s.data.session){var a=await sb.rpc('pb_is_admin');if(a.data){S.owner=true;S.mode='owner'}}
+      if(s.data&&s.data.session){if(await loadAccess()){S.owner=true;S.mode='owner'}}
     }catch(e){}
     await refresh(true);
     if(!S.owner&&location.hash==='#owner')loginSheet();
