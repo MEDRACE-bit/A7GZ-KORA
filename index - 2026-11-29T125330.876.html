@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>حجز الملاعب</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+:root{
+  --bg:#f2f5ee; --surface:#ffffff; --fg:#16231a; --muted:#5b6a5f; --line:#d9e1d3;
+  --accent:#1c7a3e; --accent-fg:#ffffff;
+  --free-bg:#e3f1e6; --free-fg:#14572b;
+  --busy-bg:#f5e1dc; --busy-fg:#9b3322;
+  --pend-bg:#fbeecf; --pend-fg:#8a5600;
+  --font:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0e1511; --surface:#16201a; --fg:#e5eee7; --muted:#92a297; --line:#26332a;
+  --accent:#4fc47a; --accent-fg:#07140b;
+  --free-bg:#173324; --free-fg:#8fe0ac;
+  --busy-bg:#3a1f1b; --busy-fg:#f0a698;
+  --pend-bg:#3a2e12; --pend-fg:#f0c56c; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.5;
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:720px;margin:0 auto;display:grid;gap:18px}
+h1,h2,h3{margin:0;text-wrap:balance}
+h1{font-size:24px;font-weight:800}
+h2{font-size:17px;font-weight:800}
+.muted{color:var(--muted)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:2px solid var(--accent)}
+.top .sub{font-size:13px;color:var(--muted)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:8px;padding:9px 16px;font-weight:600;display:inline-block;text-align:center;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn.small{padding:5px 11px;font-size:13px}
+.btn.danger{background:transparent;color:var(--busy-fg);border:1px solid var(--busy-fg)}
+.btn:disabled{opacity:.5;cursor:default}
+.days{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.day{flex:0 0 auto;min-width:64px;text-align:center;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 8px}
+.day b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.day span{font-size:12px;color:var(--muted)}
+.day[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.day[aria-pressed="true"] span{color:inherit}
+.pitchbar,.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px}
+.chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+.pitchhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.price{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;min-width:0}
+.slot{display:grid;gap:2px;text-align:center;border:1px solid transparent;border-radius:8px;padding:9px 6px;min-width:0}
+.slot .t{font-weight:600;font-variant-numeric:tabular-nums;font-size:14px}
+.slot .s{font-size:12px;overflow-wrap:anywhere}
+.slot.free{background:var(--free-bg);color:var(--free-fg)}
+.slot.busy{background:var(--busy-bg);color:var(--busy-fg)}
+.slot.pend{background:var(--pend-bg);color:var(--pend-fg)}
+.slot.past{opacity:.45}
+.slot.mine{border-color:currentColor}
+.slot:disabled{cursor:default}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0;padding-top:0}
+.row .who{min-width:0;overflow-wrap:anywhere}
+.row .acts{display:flex;gap:6px;flex-wrap:wrap}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20;
+  padding:12px max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.sheet[hidden]{display:none}
+.sheet .panel{background:var(--surface);border-radius:14px;padding:18px;width:100%;max-width:460px;display:grid;gap:12px;max-height:90vh;overflow:auto}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:var(--fg);min-width:0;width:100%}
+input[dir=ltr]{text-align:left}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{background:var(--pend-bg);color:var(--pend-fg);border-radius:8px;padding:10px 12px;font-size:14px}
+.ok{background:var(--free-bg);color:var(--free-fg);border-radius:8px;padding:10px 12px;font-size:14px}
+.err{color:var(--busy-fg);font-size:13px;min-height:1em}
+.copy{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;user-select:all;font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:26px 8px}
+.pr{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end}
+.mine-list{display:grid;gap:6px}
+.mine-item{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+.badge{border-radius:999px;padding:1px 10px;font-size:12px}
+.badge.p{background:var(--pend-bg);color:var(--pend-fg)}
+.badge.c{background:var(--free-bg);color:var(--free-fg)}
+.badge.x{background:var(--busy-bg);color:var(--busy-fg)}
+@media (max-width:520px){.pr{grid-template-columns:1fr 1fr}.pr .nm{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 id="venue">حجز الملاعب</h1>
+      <div class="sub" id="venuesub">اختار اليوم والملعب والمعاد. المعاد بيتقفل عليك فورًا.</div>
+    </div>
+    <div class="tabs" id="topbtn"></div>
+  </header>
+  <div id="msg"></div>
+  <main id="main"><div class="empty">بنحمّل المواعيد…</div></main>
+</div>
+<div id="sheet" class="sheet" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* ===== حط بيانات مشروع Supabase هنا (Project Settings > API) ===== */
+var SUPABASE_URL = 'https://hmoirhctowicavutxibf.supabase.co';
+var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
+/* ================================================================== */
+
+(function(){
+  var tz='Africa/Cairo', POLL=10000;
+  var $=function(s){return document.querySelector(s)};
+  function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function nAr(n){return Number(n).toLocaleString('ar-EG')}
+  function hLabel(h){var x=h%24,p=x<12?'ص':'م',y=x%12||12;return nAr(y)+' '+p}
+  function ymd(d){return new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}
+  function nowHour(){return parseInt(new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',hour12:false}).format(new Date()),10)%24}
+  function dayName(d){return new Intl.DateTimeFormat('ar-EG',{timeZone:tz,weekday:'short'}).format(d)}
+  function dayNum(d){return new Intl.DateTimeFormat('ar-EG',{timeZone:tz,day:'numeric'}).format(d)}
+  function monName(d){return new Intl.DateTimeFormat('ar-EG',{timeZone:tz,month:'short'}).format(d)}
+  function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+  function msg(t,kind){$('#msg').innerHTML=t?'<div class="'+(kind||'note')+'">'+esc(t)+'</div>':''}
+  function waNum(p){p=String(p||'').replace(/[^0-9]/g,'');if(p.indexOf('0')===0)p='20'+p.slice(1);return p}
+
+  if(SUPABASE_URL.indexOf('PUT_')===0){$('#main').innerHTML='<div class="empty">لازم تحط بيانات Supabase في أول ملف index.html.</div>';return}
+  var sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+
+  var today=ymd(new Date()),days=[];for(var i=0;i<15;i++){days.push(new Date(Date.now()+i*864e5))}
+  var S={date:today,pitch:null,pitches:[],settings:{venue:'حجز الملاعب',instapay:'',telegram:'',deposit:'',hold_minutes:30},
+    slots:{},bookings:{},loaded:false,owner:false,mode:'customer',otab:'day',mine:store('mine')||[],mineStatus:{}};
+  function key(p,d,h){return p+'_'+d+'_'+h}
+
+  /* ---------- data ---------- */
+  async function loadStatic(){
+    var a=await sb.from('pb_pitches').select('*').order('sort').order('id');
+    var b=await sb.from('pb_settings').select('*').eq('id',1).maybeSingle();
+    if(a.error||b.error)throw (a.error||b.error);
+    S.pitches=a.data||[];if(b.data)S.settings=b.data;
+    if(!S.pitch||!S.pitches.some(function(p){return p.id===S.pitch}))S.pitch=S.pitches[0]&&S.pitches[0].id;
+  }
+  async function loadSlots(){
+    if(S.owner&&S.mode==='owner'){
+      var r=await sb.from('pb_bookings').select('*').gte('day',today).order('day').order('hour');
+      if(r.error)throw r.error;
+      var m={};r.data.forEach(function(b){m[key(b.pitch_id,b.day,b.hour)]=b});S.bookings=m;
+    }else{
+      var r2=await sb.rpc('pb_slots',{p_from:today});
+      if(r2.error)throw r2.error;
+      var m2={};r2.data.forEach(function(b){m2[key(b.pitch_id,b.day,b.hour)]=b});S.slots=m2;
+      if(S.mine.length){var r3=await sb.rpc('pb_status',{p_ids:S.mine.map(function(x){return x.id})});if(!r3.error){var ms={};r3.data.forEach(function(x){ms[x.id]=x.status});S.mineStatus=ms}}
+    }
+    S.loaded=true;
+  }
+  var busy=false;
+  async function refresh(full){
+    if(busy)return;busy=true;
+    try{if(full)await loadStatic();await loadSlots();msg('');}catch(e){if(!S.loaded)msg('مقدرناش نوصل للمواعيد دلوقتي. جرّب تاني بعد شوية.','err')}
+    busy=false;render();
+  }
+  function expired(b){return b.status==='pending'&&(Date.now()-new Date(b.created_at).getTime())>S.settings.hold_minutes*60000}
+
+  /* ---------- render ---------- */
+  function render(){
+    $('#venue').textContent=S.settings.venue||'حجز الملاعب';
+    var tb='';
+    if(S.owner){tb='<button class="chip" data-mode="owner" aria-pressed="'+(S.mode==='owner')+'">لوحة الصاحب</button><button class="chip" data-mode="customer" aria-pressed="'+(S.mode==='customer')+'">شكل العميل</button><button class="btn ghost small" data-act="logout">خروج</button>'}
+    $('#topbtn').innerHTML=tb;
+    if(!S.loaded)return;
+    if(!S.pitches.length){$('#main').innerHTML='<div class="empty">المواعيد لسه ما اتضافتش.</div>';return}
+    $('#main').innerHTML=(S.owner&&S.mode==='owner')?ownerView():customerView();
+  }
+  function daysBar(){return '<div class="days" role="group" aria-label="اليوم">'+days.map(function(d){var k=ymd(d);return '<button class="day" data-day="'+k+'" aria-pressed="'+(k===S.date)+'"><span>'+(k===today?'النهارده':esc(dayName(d)))+'</span><b>'+esc(dayNum(d))+'</b><span>'+esc(monName(d))+'</span></button>'}).join('')+'</div>'}
+  var legend='<div class="legend"><span><i style="background:var(--free-bg)"></i>متاح</span><span><i style="background:var(--pend-bg)"></i>مستني تأكيد</span><span><i style="background:var(--busy-bg)"></i>محجوز</span></div>';
+  function isPast(h){return S.date<today||(S.date===today&&h<=nowHour())}
+  function gridFor(p,owner){
+    var out='';
+    for(var h=p.open_hour;h<p.close_hour;h++){
+      var k=key(p.id,S.date,h),b=owner?S.bookings[k]:S.slots[k],past=isPast(h),cls='free',sub='متاح',dis=false;
+      if(b){
+        if(b.status==='confirmed'){cls='busy';sub=owner?(b.name||'محجوز'):'محجوز'}
+        else{cls='pend';sub=owner?((b.name||'')+(expired(b)?' · انتهت المهلة':' · مستني')):'مستني تأكيد'}
+        if(!owner)dis=true;
+      }else if(past){dis=true;sub='عدّى';cls+=' past'}
+      out+='<button class="slot '+cls+'" data-slot="'+esc(k)+'" data-pitch="'+p.id+'" data-hour="'+h+'"'+(dis?' disabled':'')+'><span class="t">'+esc(hLabel(h))+' – '+esc(hLabel(h+1))+'</span><span class="s">'+esc(sub)+'</span></button>';
+    }
+    return '<div class="grid">'+out+'</div>';
+  }
+  function customerView(){
+    var p=S.pitches.find(function(x){return x.id===S.pitch})||S.pitches[0];
+    var h=daysBar()+'<div class="pitchbar" role="group" aria-label="الملعب">'+S.pitches.map(function(x){return '<button class="chip" data-pitch-pick="'+x.id+'" aria-pressed="'+(x.id===p.id)+'">'+esc(x.name)+'</button>'}).join('')+'</div>'+
+      '<section class="card"><div class="pitchhead"><h2>'+esc(p.name)+'</h2><span class="price">'+(p.price?nAr(p.price)+' جنيه للساعة':'')+'</span></div>'+gridFor(p,false)+legend+'</section>';
+    if(S.mine.length){
+      h+='<section class="card"><h2>طلباتك</h2><div class="mine-list">'+S.mine.slice().reverse().map(function(m){
+        var st=S.mineStatus[m.id],badge=st==='confirmed'?'<span class="badge c">مؤكد</span>':st==='pending'?'<span class="badge p">مستني تأكيد</span>':'<span class="badge x">انتهى</span>';
+        return '<div class="mine-item"><span>#'+nAr(m.id)+' · '+esc(m.pitch)+' · '+esc(m.day)+' · '+esc(hLabel(m.hour))+'</span>'+badge+'</div>'}).join('')+'</div></section>';
+    }
+    return h;
+  }
+  function ownerView(){
+    var all=Object.keys(S.bookings).map(function(k){return S.bookings[k]});
+    var pend=all.filter(function(b){return b.status==='pending'});
+    var tod=all.filter(function(b){return b.day===today&&b.status==='confirmed'}).length;
+    var h='<div class="stats"><div class="stat"><b>'+nAr(tod)+'</b><span>محجوز النهارده</span></div><div class="stat"><b>'+nAr(pend.length)+'</b><span>طلبات مستنية</span></div><div class="stat"><b>'+nAr(S.pitches.length)+'</b><span>عدد الملاعب</span></div></div>';
+    h+='<div class="tabs"><button class="chip" data-otab="day" aria-pressed="'+(S.otab==='day')+'">اليوم</button><button class="chip" data-otab="pend" aria-pressed="'+(S.otab==='pend')+'">الطلبات'+(pend.length?' ('+nAr(pend.length)+')':'')+'</button><button class="btn ghost small" data-act="settings" style="margin-inline-start:auto">الإعدادات</button></div>';
+    if(S.otab==='pend'){
+      h+='<section class="card"><h2>طلبات مستنية تأكيد</h2>'+(pend.length?pend.map(pendRow).join(''):'<div class="empty">مفيش طلبات دلوقتي.</div>')+'</section>';
+    }else{
+      h+=daysBar();
+      S.pitches.forEach(function(p){h+='<section class="card"><div class="pitchhead"><h2>'+esc(p.name)+'</h2><span class="price">'+(p.price?nAr(p.price)+' جنيه للساعة':'')+'</span></div>'+gridFor(p,true)+'</section>'});
+      h+=legend+'<div class="muted" style="font-size:13px">دوس على معاد فاضي عشان تحجزه لحد اتفقت معاه، أو على معاد محجوز عشان تأكده أو تلغيه.</div>';
+    }
+    return h;
+  }
+  function pitchName(id){var p=S.pitches.find(function(x){return x.id===id});return p?p.name:''}
+  function contactLinks(b){
+    if(!b.phone)return '';
+    return '<br><span class="copy">'+esc(b.phone)+'</span> <a class="btn ghost small" href="tel:'+esc(b.phone)+'">اتصل</a> <a class="btn ghost small" href="https://wa.me/'+esc(waNum(b.phone))+'" target="_blank" rel="noopener">واتساب</a>';
+  }
+  function pendRow(b){
+    return '<div class="row"><div class="who"><b>'+esc(b.name)+'</b> <span class="muted">· '+esc(pitchName(b.pitch_id))+'</span><br><span class="muted">'+esc(b.day)+' · '+esc(hLabel(b.hour))+' – '+esc(hLabel(b.hour+1))+' · #'+nAr(b.id)+(expired(b)?' · انتهت المهلة':'')+'</span>'+contactLinks(b)+'</div><div class="acts"><button class="btn small" data-confirm="'+b.id+'">أكّد</button><button class="btn danger small" data-release="'+b.id+'">ارفض</button></div></div>';
+  }
+
+  /* ---------- sheets ---------- */
+  function openSheet(html){var s=$('#sheet');s.innerHTML='<div class="panel" role="dialog" aria-modal="true">'+html+'</div>';s.hidden=false}
+  function closeSheet(){$('#sheet').hidden=true;$('#sheet').innerHTML=''}
+
+  var CODES={taken:'المعاد اتحجز في اللحظة دي. اختار معاد تاني.',name:'اكتب الاسم (حرفين على الأقل).',phone:'رقم الموبايل مش مظبوط.',past:'المعاد ده عدّى.',day:'اليوم ده مش متاح.',hour:'المعاد ده خارج مواعيد الملعب.',limit:'عندك طلبات مستنية كتير. استنى تأكيدهم الأول.',bad:'حصلت مشكلة. جرّب تاني.'};
+
+  function bookSheet(pid,hour,asOwner){
+    var p=S.pitches.find(function(x){return x.id===pid});
+    openSheet('<h2>'+(asOwner?'حجز معاد':'احجز المعاد ده')+'</h2><div class="muted">'+esc(p.name)+' · '+esc(S.date)+' · '+esc(hLabel(hour))+' – '+esc(hLabel(hour+1))+'</div>'+
+      '<label>الاسم<input id="f-name" autocomplete="name" maxlength="40"></label>'+
+      '<label>رقم الموبايل'+(asOwner?' (اختياري)':'')+'<input id="f-phone" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="16"></label>'+
+      '<div class="err" id="f-err" role="alert"></div>'+
+      '<div style="display:flex;gap:8px"><button class="btn" id="f-go">'+(asOwner?'احجز وأكّد':'ابعت الطلب')+'</button><button class="btn ghost" data-close>إلغاء</button></div>');
+    $('#f-name').focus();
+    $('#f-go').onclick=async function(){
+      var btn=this,n=$('#f-name').value.trim(),ph=$('#f-phone').value.trim(),err=$('#f-err');
+      if(n.length<2){err.textContent=CODES.name;return}
+      if(!asOwner&&!/^\+?[0-9٠-٩ \-]{8,16}$/.test(ph)){err.textContent=CODES.phone;return}
+      btn.disabled=true;err.textContent='';
+      try{
+        if(asOwner){
+          var r=await sb.from('pb_bookings').insert({pitch_id:pid,day:S.date,hour:hour,status:'confirmed',name:n,phone:ph,source:'owner'});
+          if(r.error){err.textContent=r.error.code==='23505'?CODES.taken:'ماتحجزش. جرّب تاني.';btn.disabled=false;await refresh();return}
+          closeSheet();await refresh();
+        }else{
+          var q=await sb.rpc('pb_request',{p_pitch:pid,p_day:S.date,p_hour:hour,p_name:n,p_phone:ph});
+          if(q.error||!q.data){err.textContent=CODES.bad;btn.disabled=false;return}
+          if(!q.data.ok){err.textContent=CODES[q.data.code]||CODES.bad;btn.disabled=false;await refresh();return}
+          S.mine.push({id:q.data.id,pitch:p.name,day:S.date,hour:hour});S.mine=S.mine.slice(-8);store('mine',S.mine);
+          doneSheet(q.data.id,p,hour,n);await refresh();
+        }
+      }catch(e){err.textContent='حصلت مشكلة وماتحجزش. جرّب تاني.';btn.disabled=false}
+    };
+  }
+  function doneSheet(id,p,hour,name){
+    var st=S.settings,tg=String(st.telegram||'').replace(/^@/,'').replace(/[^A-Za-z0-9_]/g,'');
+    var text='حجز رقم #'+id+' - '+p.name+' - '+S.date+' - '+hour+':00 - '+name;
+    var h='<h2>وصل طلبك #'+nAr(id)+'</h2><div class="ok">'+esc(p.name)+' · '+esc(S.date)+' · '+esc(hLabel(hour))+' – '+esc(hLabel(hour+1))+'<br>المعاد اتقفل عليك '+nAr(st.hold_minutes)+' دقيقة لحد ما صاحب الملعب يأكد.</div>';
+    if(st.instapay){
+      h+='<div class="note">الدفع عن طريق إنستا باي'+(st.deposit?' ('+esc(st.deposit)+')':'')+':<br>الرقم <span class="copy" id="ip">'+esc(st.instapay)+'</span> <button class="btn ghost small" id="cpy">نسخ</button>'+(tg?'<br>بعد التحويل ابعت سكرين الدفع على تيليجرام صاحب الملعب، وإلا الحجز مش هيتأكد.':'')+'</div>';
+      if(tg)h+='<a class="btn" href="https://t.me/'+esc(tg)+'?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">ابعت السكرين على تيليجرام</a>';
+    }else{h+='<div class="muted">الدفع نقدي لما توصل.</div>'}
+    h+='<button class="btn ghost" data-close>تمام</button>';
+    openSheet(h);
+    var c=$('#cpy');if(c)c.onclick=function(){try{navigator.clipboard.writeText(st.instapay).then(function(){c.textContent='اتنسخ'},function(){})}catch(e){}};
+  }
+  function manageSheet(b){
+    openSheet('<h2>'+esc(b.name)+'</h2><div class="muted">'+esc(pitchName(b.pitch_id))+' · '+esc(b.day)+' · '+esc(hLabel(b.hour))+' – '+esc(hLabel(b.hour+1))+'</div>'+
+      (b.phone?'<div>'+contactLinks(b).replace(/^<br>/,'')+'</div>':'')+
+      '<div class="muted">الحالة: '+(b.status==='confirmed'?'مؤكد':'مستني تأكيد'+(expired(b)?' (انتهت المهلة)':''))+(b.source==='owner'?' · اتحجز من عندك':'')+' · #'+nAr(b.id)+'</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">'+(b.status==='pending'?'<button class="btn" data-confirm="'+b.id+'" data-then="close">أكّد</button>':'')+'<button class="btn danger" data-release="'+b.id+'" data-then="close">'+(b.status==='pending'?'ارفض':'الغي الحجز')+'</button><button class="btn ghost" data-close>إغلاق</button></div>');
+  }
+  function settingsSheet(){
+    var st=S.settings;
+    var rows=S.pitches.map(function(p){return '<div class="pr" data-pid="'+p.id+'"><label class="nm">الملعب<input data-f="name" value="'+esc(p.name)+'" maxlength="40"></label><label>السعر<input data-f="price" inputmode="numeric" value="'+esc(p.price)+'"></label><label>من<input data-f="open" inputmode="numeric" value="'+esc(p.open_hour)+'"></label><label>لحد<input data-f="close" inputmode="numeric" value="'+esc(p.close_hour)+'"></label><button class="btn danger small" data-delpitch="'+p.id+'">حذف</button></div>'}).join('');
+    openSheet('<h2>الإعدادات</h2>'+
+      '<label>اسم المكان<input id="s-venue" value="'+esc(st.venue||'')+'" maxlength="40"></label>'+
+      '<div class="two"><label>رقم إنستا باي<input id="s-ip" dir="ltr" inputmode="tel" value="'+esc(st.instapay||'')+'"></label><label>يوزر تيليجرام<input id="s-tg" dir="ltr" placeholder="@username" value="'+esc(st.telegram||'')+'"></label></div>'+
+      '<div class="two"><label>العربون (اختياري)<input id="s-dep" value="'+esc(st.deposit||'')+'" maxlength="60" placeholder="مثلًا عربون ٥٠ جنيه"></label><label>مهلة الدفع (دقيقة)<input id="s-hold" inputmode="numeric" value="'+esc(st.hold_minutes||30)+'"></label></div>'+
+      '<h3>الملاعب</h3><div style="display:grid;gap:10px">'+rows+'</div><div><button class="btn ghost small" id="s-add">+ ملعب جديد</button></div>'+
+      '<div class="muted" style="font-size:12px">الساعات من ٠ لـ ٢٤، مثلًا من ١٦ لحد ٢٤ يعني من ٤ العصر لحد ١٢ بالليل. الطلب اللي ما اتأكدش في مهلة الدفع بيرجع المعاد متاح تلقائي.</div>'+
+      '<div class="err" id="s-err" role="alert"></div><div style="display:flex;gap:8px"><button class="btn" id="s-save">حفظ</button><button class="btn ghost" data-close>إغلاق</button></div>');
+    $('#s-add').onclick=async function(){
+      var r=await sb.from('pb_pitches').insert({name:'ملعب جديد',price:150,open_hour:16,close_hour:24,sort:S.pitches.length+1});
+      if(r.error){$('#s-err').textContent='ماتضافش.';return}
+      await refresh(true);settingsSheet();
+    };
+    $('#s-save').onclick=async function(){
+      var btn=this;btn.disabled=true;$('#s-err').textContent='';
+      try{
+        var tg=$('#s-tg').value.trim().replace(/^@/,'');
+        var hold=Math.max(5,Math.min(1440,parseInt($('#s-hold').value,10)||30));
+        var r=await sb.from('pb_settings').update({venue:$('#s-venue').value.trim()||'حجز الملاعب',instapay:$('#s-ip').value.trim(),telegram:tg,deposit:$('#s-dep').value.trim(),hold_minutes:hold}).eq('id',1);
+        if(r.error)throw r.error;
+        var els=document.querySelectorAll('#sheet .pr');
+        for(var i=0;i<els.length;i++){
+          var el=els[i],g=function(f){return el.querySelector('[data-f="'+f+'"]').value};
+          var o=Math.max(0,Math.min(23,parseInt(g('open'),10)||16)),c=Math.max(o+1,Math.min(24,parseInt(g('close'),10)||24));
+          var u=await sb.from('pb_pitches').update({name:g('name').trim()||'ملعب',price:parseInt(g('price'),10)||0,open_hour:o,close_hour:c,sort:i+1}).eq('id',el.dataset.pid);
+          if(u.error)throw u.error;
+        }
+        closeSheet();await refresh(true);
+      }catch(e){$('#s-err').textContent='ماتحفظش. جرّب تاني.';btn.disabled=false}
+    };
+  }
+  function loginSheet(){
+    openSheet('<h2>دخول الصاحب</h2><label>الإيميل<input id="l-mail" type="email" dir="ltr" autocomplete="username"></label><label>الباسورد<input id="l-pass" type="password" dir="ltr" autocomplete="current-password"></label><div class="err" id="l-err" role="alert"></div><div style="display:flex;gap:8px"><button class="btn" id="l-go">دخول</button><button class="btn ghost" data-close>إلغاء</button></div>');
+    $('#l-mail').focus();
+    async function go(){
+      var btn=$('#l-go');btn.disabled=true;$('#l-err').textContent='';
+      var r=await sb.auth.signInWithPassword({email:$('#l-mail').value.trim(),password:$('#l-pass').value});
+      if(r.error){$('#l-err').textContent='الإيميل أو الباسورد غلط.';btn.disabled=false;return}
+      var a=await sb.rpc('pb_is_admin');
+      if(!a.data){await sb.auth.signOut();$('#l-err').textContent='الحساب ده مش أدمن.';btn.disabled=false;return}
+      S.owner=true;S.mode='owner';closeSheet();location.hash='owner';await refresh(true);
+    }
+    $('#l-go').onclick=go;$('#l-pass').onkeydown=function(e){if(e.key==='Enter')go()};
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click',async function(e){
+    var t=e.target.closest('button');if(!t)return;
+    var d=t.dataset;
+    if(d.close!==undefined){closeSheet();return}
+    if(d.mode){S.mode=d.mode;S.loaded=false;await refresh(false);return}
+    if(d.day){S.date=d.day;render();return}
+    if(d.pitchPick){S.pitch=Number(d.pitchPick);render();return}
+    if(d.otab){S.otab=d.otab;render();return}
+    if(d.act==='settings'){settingsSheet();return}
+    if(d.act==='logout'){await sb.auth.signOut();S.owner=false;S.mode='customer';S.loaded=false;location.hash='';await refresh(false);return}
+    if(d.delpitch){
+      if(d.sure!=='1'){t.dataset.sure='1';t.textContent='متأكد؟';return}
+      var r=await sb.from('pb_pitches').delete().eq('id',d.delpitch);if(!r.error){await refresh(true);settingsSheet()}return}
+    if(d.slot){
+      var h=parseInt(d.hour,10),pid=Number(d.pitch),b=S.bookings[d.slot];
+      if(S.owner&&S.mode==='owner'){if(b)manageSheet(b);else bookSheet(pid,h,true)}
+      else if(!S.slots[d.slot])bookSheet(pid,h,false);
+      return}
+    if(d.confirm){var u=await sb.from('pb_bookings').update({status:'confirmed'}).eq('id',d.confirm);if(u.error)msg('ماتأكدش. جرّب تاني.','err');if(d.then)closeSheet();await refresh();return}
+    if(d.release){var x=await sb.from('pb_bookings').delete().eq('id',d.release);if(x.error)msg('ماتلغاش. جرّب تاني.','err');if(d.then)closeSheet();await refresh();return}
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+  $('#sheet').addEventListener('click',function(e){if(e.target===this)closeSheet()});
+
+  /* ---------- boot ---------- */
+  (async function(){
+    try{
+      var s=await sb.auth.getSession();
+      if(s.data&&s.data.session){var a=await sb.rpc('pb_is_admin');if(a.data){S.owner=true;S.mode='owner'}}
+    }catch(e){}
+    await refresh(true);
+    if(!S.owner&&location.hash==='#owner')loginSheet();
+    window.addEventListener('hashchange',function(){if(!S.owner&&location.hash==='#owner')loginSheet()});
+    setInterval(function(){if(!document.hidden&&$('#sheet').hidden)refresh(false)},POLL);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden&&$('#sheet').hidden)refresh(false)});
+  })();
+})();
+</script>
+</body>
+</html>
