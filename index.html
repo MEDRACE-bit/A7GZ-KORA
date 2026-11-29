@@ -133,6 +133,22 @@ input[dir=ltr]{text-align:left}
   .sheet .panel{max-width:480px;padding:24px}
 }
 @media (min-width:1200px){.grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
+
+.pickh{margin:0}
+.pitches{display:grid;gap:16px;grid-template-columns:1fr}
+.pcard{display:grid;padding:0;text-align:start;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;color:inherit;transition:transform .15s,box-shadow .15s}
+.pcard:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.pimg{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--free-bg)}
+.pbody{display:grid;gap:4px;padding:14px 16px 16px}
+.pname{font-size:19px;font-weight:800}
+.pmeta{color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.pcta{margin-top:8px;background:var(--accent);color:var(--accent-fg);border-radius:8px;padding:9px;text-align:center;font-weight:700}
+.banner{position:relative;border-radius:14px;overflow:hidden;max-height:200px}
+.bimg{display:block;width:100%;height:160px;object-fit:cover}
+.bt{position:absolute;inset:auto 0 0 0;padding:28px 16px 12px;color:#fff;font-weight:800;font-size:20px;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.pr .ph{grid-column:1/-1}
+@media (min-width:700px){.pitches{grid-template-columns:repeat(2,minmax(0,1fr))}.bimg{height:200px}}
+@media (min-width:900px){#main>.pitches,#main>.banner,#main>.pickh{grid-column:1/-1}.pitches{gap:22px}.pname{font-size:22px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -237,9 +253,31 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     }
     return '<div class="grid">'+out+'</div>';
   }
+
+  function artFor(id){
+    var night=(Number(id)||0)%2===0;
+    var a=night?'#14532d':'#2e8b4a',b=night?'#176234':'#37a057',bg=night?'#0b2a18':'#1f6b3a';
+    var st='';for(var i=0;i<10;i++){st+='<rect x="'+(40+i*72)+'" y="30" width="36" height="390" fill="'+(i%2?a:b)+'"/>'}
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><defs><radialGradient id="g" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity="'+(night?'.22':'.12')+'"/><stop offset="1" stop-color="#000" stop-opacity="'+(night?'.55':'.28')+'"/></radialGradient></defs>'+
+      '<rect width="800" height="450" fill="'+bg+'"/>'+st+
+      '<g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="3"><rect x="40" y="30" width="720" height="390"/><line x1="400" y1="30" x2="400" y2="420"/><circle cx="400" cy="225" r="58"/>'+
+      '<rect x="40" y="130" width="110" height="190"/><rect x="650" y="130" width="110" height="190"/><rect x="40" y="175" width="45" height="100"/><rect x="715" y="175" width="45" height="100"/><path d="M150 195a40 40 0 0 1 0 60M650 195a40 40 0 0 0 0 60"/></g>'+
+      '<circle cx="400" cy="225" r="5" fill="#fff"/><circle cx="108" cy="225" r="4" fill="#fff"/><circle cx="692" cy="225" r="4" fill="#fff"/>'+
+      '<rect width="800" height="450" fill="url(#g)"/>'+
+      (night?'<g fill="#fff7c2"><circle cx="40" cy="30" r="9" opacity=".9"/><circle cx="760" cy="30" r="9" opacity=".9"/><circle cx="40" cy="420" r="9" opacity=".9"/><circle cx="760" cy="420" r="9" opacity=".9"/></g>':'')+'</svg>';
+    return 'data:image/svg+xml;charset=utf8,'+encodeURIComponent(svg);
+  }
+  function pitchImg(p,cls){return '<img class="'+(cls||'pimg')+'" src="'+esc(p.photo||artFor(p.id))+'" data-art="'+p.id+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async">'}
+  document.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&t.dataset&&t.dataset.art&&!t.dataset.fb){t.dataset.fb='1';t.src=artFor(t.dataset.art)}},true);
+  function hrange(p){return hLabel(p.open_hour)+' – '+hLabel(p.close_hour)}
+  function pickerView(){
+    return '<div class="pitches">'+S.pitches.map(function(p){
+      return '<button class="pcard" data-pitch-pick="'+p.id+'">'+pitchImg(p)+'<span class="pbody"><b class="pname">'+esc(p.name)+'</b><span class="pmeta">'+(p.price?'<span>'+nAr(p.price)+' جنيه للساعة</span>':'')+'<span>من '+hLabel(p.open_hour)+' لحد '+hLabel(p.close_hour)+'</span></span><span class="pcta">شوف المواعيد واحجز</span></span></button>'}).join('')+'</div>';
+  }
   function customerView(){
+    if(S.pitches.length>1&&S.view!=='book')return '<h2 class="pickh">اختار الملعب</h2>'+pickerView();
     var p=S.pitches.find(function(x){return x.id===S.pitch})||S.pitches[0];
-    var h=daysBar()+'<div class="pitchbar" role="group" aria-label="الملعب">'+S.pitches.map(function(x){return '<button class="chip" data-pitch-pick="'+x.id+'" aria-pressed="'+(x.id===p.id)+'">'+esc(x.name)+'</button>'}).join('')+'</div>'+
+    var h='<div class="pitchbar">'+(S.pitches.length>1?'<button class="chip" data-back="1">→ كل الملاعب</button>':'')+'</div><div class="banner">'+pitchImg(p,'bimg')+'<span class="bt">'+esc(p.name)+'</span></div>'+daysBar()+
       '<section class="card"><div class="pitchhead"><h2>'+esc(p.name)+'</h2><span class="price">'+(p.price?nAr(p.price)+' جنيه للساعة':'')+'</span></div>'+gridFor(p,false)+legend+'</section>';
     if(S.mine.length){
       h+='<section class="card"><h2>طلباتك</h2><div class="mine-list">'+S.mine.slice().reverse().map(function(m){
@@ -326,7 +364,7 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
   }
   function settingsSheet(){
     var st=S.settings;
-    var rows=S.pitches.map(function(p){return '<div class="pr" data-pid="'+p.id+'"><label class="nm">الملعب<input data-f="name" value="'+esc(p.name)+'" maxlength="40"></label><label>السعر<input data-f="price" inputmode="numeric" value="'+esc(p.price)+'"></label><label>من<input data-f="open" inputmode="numeric" value="'+esc(p.open_hour)+'"></label><label>لحد<input data-f="close" inputmode="numeric" value="'+esc(p.close_hour)+'"></label><button class="btn danger small" data-delpitch="'+p.id+'">حذف</button></div>'}).join('');
+    var rows=S.pitches.map(function(p){return '<div class="pr" data-pid="'+p.id+'"><label class="nm">الملعب<input data-f="name" value="'+esc(p.name)+'" maxlength="40"></label><label>السعر<input data-f="price" inputmode="numeric" value="'+esc(p.price)+'"></label><label>من<input data-f="open" inputmode="numeric" value="'+esc(p.open_hour)+'"></label><label>لحد<input data-f="close" inputmode="numeric" value="'+esc(p.close_hour)+'"></label><button class="btn danger small" data-delpitch="'+p.id+'">حذف</button><label class="ph">صورة الملعب (رابط اختياري)<input data-f="photo" dir="ltr" placeholder="https://…" value="'+esc(p.photo||'')+'"></label></div>'}).join('');
     openSheet('<h2>الإعدادات</h2>'+
       '<label>اسم المكان<input id="s-venue" value="'+esc(st.venue||'')+'" maxlength="40"></label>'+
       '<div class="two"><label>رقم إنستا باي<input id="s-ip" dir="ltr" inputmode="tel" value="'+esc(st.instapay||'')+'"></label><label>يوزر تيليجرام<input id="s-tg" dir="ltr" placeholder="@username" value="'+esc(st.telegram||'')+'"></label></div>'+
@@ -350,7 +388,7 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
         for(var i=0;i<els.length;i++){
           var el=els[i],g=function(f){return el.querySelector('[data-f="'+f+'"]').value};
           var o=Math.max(0,Math.min(23,parseInt(g('open'),10)||16)),c=Math.max(o+1,Math.min(24,parseInt(g('close'),10)||24));
-          var u=await sb.from('pb_pitches').update({name:g('name').trim()||'ملعب',price:parseInt(g('price'),10)||0,open_hour:o,close_hour:c,sort:i+1}).eq('id',el.dataset.pid);
+          var u=await sb.from('pb_pitches').update({name:g('name').trim()||'ملعب',price:parseInt(g('price'),10)||0,open_hour:o,close_hour:c,sort:i+1,photo:(g('photo').trim()||null)}).eq('id',el.dataset.pid);
           if(u.error)throw u.error;
         }
         closeSheet();await refresh(true);
@@ -378,7 +416,8 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     if(d.close!==undefined){closeSheet();return}
     if(d.mode){S.mode=d.mode;S.loaded=false;await refresh(false);return}
     if(d.day){S.date=d.day;render();return}
-    if(d.pitchPick){S.pitch=Number(d.pitchPick);render();return}
+    if(d.pitchPick){S.pitch=Number(d.pitchPick);S.view='book';render();window.scrollTo(0,0);return}
+    if(d.back){S.view='pick';render();window.scrollTo(0,0);return}
     if(d.otab){S.otab=d.otab;render();return}
     if(d.act==='settings'){settingsSheet();return}
     if(d.act==='logout'){await sb.auth.signOut();S.owner=false;S.acc={all:false,ids:[]};S.mode='customer';S.loaded=false;location.hash='';await refresh(false);return}
