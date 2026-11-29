@@ -149,6 +149,23 @@ input[dir=ltr]{text-align:left}
 .pr .ph{grid-column:1/-1}
 @media (min-width:700px){.pitches{grid-template-columns:repeat(2,minmax(0,1fr))}.bimg{height:200px}}
 @media (min-width:900px){#main>.pitches,#main>.banner,#main>.pickh{grid-column:1/-1}.pitches{gap:22px}.pname{font-size:22px}}
+
+.strip{display:flex;gap:3px;overflow-x:auto;padding:2px}
+.cell{flex:1 0 34px;display:grid;justify-items:center;align-content:center;gap:0;min-height:76px;padding:6px 2px;border:2px solid transparent;border-radius:8px;line-height:1.15}
+.cell b{font-size:18px;font-variant-numeric:tabular-nums}
+.cell .per{font-size:11px;opacity:.8}
+.cell .mk{font-size:10.5px;margin-top:4px;opacity:.9}
+.cell.free{background:var(--free-bg);color:var(--free-fg)}
+.cell.busy{background:var(--busy-bg);color:var(--busy-fg)}
+.cell.pend{background:var(--pend-bg);color:var(--pend-fg)}
+.cell.past{opacity:.45}
+.cell:disabled{cursor:default}
+.cell.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.selbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--free-bg);color:var(--free-fg);border-radius:10px;padding:12px 14px}
+.seltxt{display:grid;gap:0}.seltxt span{font-size:13px;opacity:.85}
+.selact{display:flex;gap:8px}
+.selhint{font-size:13px}
+@media (min-width:640px){.cell{flex:1 0 56px;min-height:84px}.cell b{font-size:21px}.cell .mk{font-size:12px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -192,7 +209,7 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
   var sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 
   var today=ymd(new Date()),days=[];for(var i=0;i<15;i++){days.push(new Date(Date.now()+i*864e5))}
-  var S={acc:{all:false,ids:[]},date:today,pitch:null,pitches:[],settings:{venue:'حجز الملاعب',instapay:'',telegram:'',deposit:'',hold_minutes:30},
+  var S={sel:null,acc:{all:false,ids:[]},date:today,pitch:null,pitches:[],settings:{venue:'حجز الملاعب',instapay:'',telegram:'',deposit:'',hold_minutes:30},
     slots:{},bookings:{},loaded:false,owner:false,mode:'customer',otab:'day',mine:store('mine')||[],mineStatus:{}};
   function key(p,d,h){return p+'_'+d+'_'+h}
 
@@ -270,6 +287,43 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
   function pitchImg(p,cls){return '<img class="'+(cls||'pimg')+'" src="'+esc(p.photo||artFor(p.id))+'" data-art="'+p.id+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async">'}
   document.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='IMG'&&t.dataset&&t.dataset.art&&!t.dataset.fb){t.dataset.fb='1';t.src=artFor(t.dataset.art)}},true);
   function hrange(p){return hLabel(p.open_hour)+' – '+hLabel(p.close_hour)}
+
+  var MAXH=6;
+  function slotFree(pid,h){return !S.slots[key(pid,S.date,h)]&&!isPast(h)}
+  function selFor(p){
+    var x=S.sel;if(!x||x.pid!==p.id||x.day!==S.date)return null;
+    for(var h=x.from;h<x.to;h++){if(h<p.open_hour||h>=p.close_hour||!slotFree(p.id,h))return null}
+    return x;
+  }
+  function stripFor(p){
+    var sel=selFor(p),out='';
+    for(var h=p.open_hour;h<p.close_hour;h++){
+      var b=S.slots[key(p.id,S.date,h)],past=isPast(h),cls='free',mk='',dis=false,on=sel&&h>=sel.from&&h<sel.to;
+      if(b){cls=b.status==='confirmed'?'busy':'pend';mk=b.status==='confirmed'?'محجوز':'مستني';dis=true}
+      else if(past){cls='free past';dis=true;mk='عدّى'}
+      else mk=on?'✓':'متاح';
+      var x=h%24,per=x<12?'ص':'م',n=x%12||12;
+      out+='<button class="cell '+cls+(on?' on':'')+'" data-cell="'+h+'" data-pitch="'+p.id+'"'+(dis?' disabled':'')+' aria-pressed="'+(on?'true':'false')+'"><b>'+nAr(n)+'</b><span class="per">'+per+'</span><span class="mk">'+mk+'</span></button>';
+    }
+    var bar;
+    if(sel){
+      var n=sel.to-sel.from,tot=p.price?(' · '+nAr(p.price*n)+' جنيه'):'';
+      bar='<div class="selbar"><div class="seltxt"><b>من '+esc(hLabel(sel.from))+' لحد '+esc(hLabel(sel.to))+'</b><span>'+(n===1?'ساعة واحدة':nAr(n)+' ساعات')+tot+'</span></div><div class="selact"><button class="btn" data-book-sel="1">كمّل الحجز</button><button class="btn ghost" data-clear-sel="1">مسح</button></div></div>';
+    }else bar='<div class="muted selhint">كل خانة = ساعة. دوس على الساعة اللي هتبدأ منها، ولو عايز أكتر من ساعة دوس على آخر ساعة.</div>';
+    return '<div class="strip" role="group" aria-label="ساعات '+esc(p.name)+'">'+out+'</div>'+bar;
+  }
+  function pickCell(p,h){
+    if(!slotFree(p.id,h))return;
+    var x=selFor(p);
+    if(!x){S.sel={pid:p.id,day:S.date,from:h,to:h+1};return}
+    if(h>=x.from&&h<x.to){S.sel=(x.to-x.from===1)?null:{pid:p.id,day:S.date,from:h,to:h+1};return}
+    var lo=Math.min(x.from,h),hi=Math.max(x.to,h+1),ok=(hi-lo)<=MAXH;
+    for(var i=lo;i<hi&&ok;i++){if(!slotFree(p.id,i))ok=false}
+    S.sel=ok?{pid:p.id,day:S.date,from:lo,to:hi}:{pid:p.id,day:S.date,from:h,to:h+1};
+  }
+  function grouped(list){var m={},o=[];list.forEach(function(b){var k=b.grp||('i'+b.id);if(!m[k]){m[k]=[];o.push(m[k])}m[k].push(b)});o.forEach(function(g){g.sort(function(a,b){return a.hour-b.hour})});return o}
+  function findB(id){var r=null;Object.keys(S.bookings).forEach(function(k){if(String(S.bookings[k].id)===String(id))r=S.bookings[k]});return r}
+  function membersOf(b){return b.grp?Object.keys(S.bookings).map(function(k){return S.bookings[k]}).filter(function(x){return x.grp===b.grp}).sort(function(a,c){return a.hour-c.hour}):[b]}
   function pickerView(){
     return '<div class="pitches">'+S.pitches.map(function(p){
       return '<button class="pcard" data-pitch-pick="'+p.id+'">'+pitchImg(p)+'<span class="pbody"><b class="pname">'+esc(p.name)+'</b><span class="pmeta">'+(p.price?'<span>'+nAr(p.price)+' جنيه للساعة</span>':'')+'<span>من '+hLabel(p.open_hour)+' لحد '+hLabel(p.close_hour)+'</span></span><span class="pcta">شوف المواعيد واحجز</span></span></button>'}).join('')+'</div>';
@@ -278,17 +332,17 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     if(S.pitches.length>1&&S.view!=='book')return '<h2 class="pickh">اختار الملعب</h2>'+pickerView();
     var p=S.pitches.find(function(x){return x.id===S.pitch})||S.pitches[0];
     var h='<div class="pitchbar">'+(S.pitches.length>1?'<button class="chip" data-back="1">→ كل الملاعب</button>':'')+'</div><div class="banner">'+pitchImg(p,'bimg')+'<span class="bt">'+esc(p.name)+'</span></div>'+daysBar()+
-      '<section class="card"><div class="pitchhead"><h2>'+esc(p.name)+'</h2><span class="price">'+(p.price?nAr(p.price)+' جنيه للساعة':'')+'</span></div>'+gridFor(p,false)+legend+'</section>';
+      '<section class="card"><div class="pitchhead"><h2>'+esc(p.name)+'</h2><span class="price">'+(p.price?nAr(p.price)+' جنيه للساعة':'')+'</span></div>'+stripFor(p)+legend+'</section>';
     if(S.mine.length){
       h+='<section class="card"><h2>طلباتك</h2><div class="mine-list">'+S.mine.slice().reverse().map(function(m){
         var st=S.mineStatus[m.id],badge=st==='confirmed'?'<span class="badge c">مؤكد</span>':st==='pending'?'<span class="badge p">مستني تأكيد</span>':'<span class="badge x">انتهى</span>';
-        return '<div class="mine-item"><span>#'+nAr(m.id)+' · '+esc(m.pitch)+' · '+esc(m.day)+' · '+esc(hLabel(m.hour))+'</span>'+badge+'</div>'}).join('')+'</div></section>';
+        return '<div class="mine-item"><span>#'+nAr(m.id)+' · '+esc(m.pitch)+' · '+esc(m.day)+' · '+esc(hLabel(m.hour))+(m.to&&m.to>m.hour+1?' – '+esc(hLabel(m.to)):'')+'</span>'+badge+'</div>'}).join('')+'</div></section>';
     }
     return h;
   }
   function ownerView(){
     var all=Object.keys(S.bookings).map(function(k){return S.bookings[k]});
-    var pend=all.filter(function(b){return b.status==='pending'});
+    var pend=grouped(all.filter(function(b){return b.status==='pending'}).sort(function(a,b){return a.day<b.day?-1:a.day>b.day?1:a.hour-b.hour}));
     var tod=all.filter(function(b){return b.day===today&&b.status==='confirmed'}).length;
     var h='<div class="stats"><div class="stat"><b>'+nAr(tod)+'</b><span>محجوز النهارده</span></div><div class="stat"><b>'+nAr(pend.length)+'</b><span>طلبات مستنية</span></div><div class="stat"><b>'+nAr(myPitches().length)+'</b><span>عدد الملاعب</span></div></div>';
     h+='<div class="tabs"><button class="chip" data-otab="day" aria-pressed="'+(S.otab==='day')+'">اليوم</button><button class="chip" data-otab="pend" aria-pressed="'+(S.otab==='pend')+'">الطلبات'+(pend.length?' ('+nAr(pend.length)+')':'')+'</button>'+(S.acc.all?'<button class="btn ghost small" data-act="settings" style="margin-inline-start:auto">الإعدادات</button>':'')+'</div>';
@@ -306,8 +360,10 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     if(!b.phone)return '';
     return '<br><span class="copy">'+esc(b.phone)+'</span> <a class="btn ghost small" href="tel:'+esc(b.phone)+'">اتصل</a> <a class="btn ghost small" href="https://wa.me/'+esc(waNum(b.phone))+'" target="_blank" rel="noopener">واتساب</a>';
   }
-  function pendRow(b){
-    return '<div class="row"><div class="who"><b>'+esc(b.name)+'</b> <span class="muted">· '+esc(pitchName(b.pitch_id))+'</span><br><span class="muted">'+esc(b.day)+' · '+esc(hLabel(b.hour))+' – '+esc(hLabel(b.hour+1))+' · #'+nAr(b.id)+(expired(b)?' · انتهت المهلة':'')+'</span>'+contactLinks(b)+'</div><div class="acts"><button class="btn small" data-confirm="'+b.id+'">أكّد</button><button class="btn danger small" data-release="'+b.id+'">ارفض</button></div></div>';
+  function rangeTxt(g){var f=g[0],l=g[g.length-1];return hLabel(f.hour)+' – '+hLabel(l.hour+1)+(g.length>1?' ('+nAr(g.length)+' ساعات)':'')}
+  function pendRow(g){
+    var b=g[0];
+    return '<div class="row"><div class="who"><b>'+esc(b.name)+'</b> <span class="muted">· '+esc(pitchName(b.pitch_id))+'</span><br><span class="muted">'+esc(b.day)+' · '+esc(rangeTxt(g))+' · #'+nAr(b.id)+(expired(b)?' · انتهت المهلة':'')+'</span>'+contactLinks(b)+'</div><div class="acts"><button class="btn small" data-confirm="'+b.id+'">أكّد</button><button class="btn danger small" data-release="'+b.id+'">ارفض</button></div></div>';
   }
 
   /* ---------- sheets ---------- */
@@ -316,9 +372,9 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
 
   var CODES={taken:'المعاد اتحجز في اللحظة دي. اختار معاد تاني.',name:'اكتب الاسم (حرفين على الأقل).',phone:'رقم الموبايل مش مظبوط.',past:'المعاد ده عدّى.',day:'اليوم ده مش متاح.',hour:'المعاد ده خارج مواعيد الملعب.',limit:'عندك طلبات مستنية كتير. استنى تأكيدهم الأول.',bad:'حصلت مشكلة. جرّب تاني.'};
 
-  function bookSheet(pid,hour,asOwner){
-    var p=S.pitches.find(function(x){return x.id===pid});
-    openSheet('<h2>'+(asOwner?'حجز معاد':'احجز المعاد ده')+'</h2><div class="muted">'+esc(p.name)+' · '+esc(S.date)+' · '+esc(hLabel(hour))+' – '+esc(hLabel(hour+1))+'</div>'+
+  function bookSheet(pid,hour,asOwner,to){
+    var p=S.pitches.find(function(x){return x.id===pid});to=to||hour+1;var cnt=to-hour;
+    openSheet('<h2>'+(asOwner?'حجز معاد':'احجز المعاد ده')+'</h2><div class="muted">'+esc(p.name)+' · '+esc(S.date)+' · '+esc(hLabel(hour))+' – '+esc(hLabel(to))+(cnt>1?' ('+nAr(cnt)+' ساعات'+(p.price?' · '+nAr(p.price*cnt)+' جنيه':'')+')':'')+'</div>'+
       '<label>الاسم<input id="f-name" autocomplete="name" maxlength="40"></label>'+
       '<label>رقم الموبايل'+(asOwner?' (اختياري)':'')+'<input id="f-phone" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="16"></label>'+
       '<div class="err" id="f-err" role="alert"></div>'+
@@ -335,19 +391,19 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
           if(r.error){err.textContent=r.error.code==='23505'?CODES.taken:'ماتحجزش. جرّب تاني.';btn.disabled=false;await refresh();return}
           closeSheet();await refresh();
         }else{
-          var q=await sb.rpc('pb_request',{p_pitch:pid,p_day:S.date,p_hour:hour,p_name:n,p_phone:ph});
+          var q=cnt>1?await sb.rpc('pb_request_range',{p_pitch:pid,p_day:S.date,p_from:hour,p_to:to,p_name:n,p_phone:ph}):await sb.rpc('pb_request',{p_pitch:pid,p_day:S.date,p_hour:hour,p_name:n,p_phone:ph});
           if(q.error||!q.data){err.textContent=CODES.bad;btn.disabled=false;return}
           if(!q.data.ok){err.textContent=CODES[q.data.code]||CODES.bad;btn.disabled=false;await refresh();return}
-          S.mine.push({id:q.data.id,pitch:p.name,day:S.date,hour:hour});S.mine=S.mine.slice(-8);store('mine',S.mine);
-          doneSheet(q.data.id,p,hour,n);await refresh();
+          S.mine.push({id:q.data.id,pitch:p.name,day:S.date,hour:hour,to:to});S.mine=S.mine.slice(-8);store('mine',S.mine);S.sel=null;
+          doneSheet(q.data.id,p,hour,n,to);await refresh();
         }
       }catch(e){err.textContent='حصلت مشكلة وماتحجزش. جرّب تاني.';btn.disabled=false}
     };
   }
-  function doneSheet(id,p,hour,name){
+  function doneSheet(id,p,hour,name,to){to=to||hour+1;
     var st=S.settings,tg=String(st.telegram||'').replace(/^@/,'').replace(/[^A-Za-z0-9_]/g,'');
-    var text='حجز رقم #'+id+' - '+p.name+' - '+S.date+' - '+hour+':00 - '+name;
-    var h='<h2>وصل طلبك #'+nAr(id)+'</h2><div class="ok">'+esc(p.name)+' · '+esc(S.date)+' · '+esc(hLabel(hour))+' – '+esc(hLabel(hour+1))+'<br>المعاد اتقفل عليك '+nAr(st.hold_minutes)+' دقيقة لحد ما صاحب الملعب يأكد.</div>';
+    var text='حجز رقم #'+id+' - '+p.name+' - '+S.date+' - '+hour+':00 - '+to+':00 - '+name;
+    var h='<h2>وصل طلبك #'+nAr(id)+'</h2><div class="ok">'+esc(p.name)+' · '+esc(S.date)+' · '+esc(hLabel(hour))+' – '+esc(hLabel(to))+(to-hour>1?' ('+nAr(to-hour)+' ساعات'+(p.price?' · '+nAr(p.price*(to-hour))+' جنيه':'')+')':'')+'<br>المعاد اتقفل عليك '+nAr(st.hold_minutes)+' دقيقة لحد ما صاحب الملعب يأكد.</div>';
     if(st.instapay){
       h+='<div class="note">الدفع عن طريق إنستا باي'+(st.deposit?' ('+esc(st.deposit)+')':'')+':<br>الرقم <span class="copy" id="ip">'+esc(st.instapay)+'</span> <button class="btn ghost small" id="cpy">نسخ</button>'+(tg?'<br>بعد التحويل ابعت سكرين الدفع على تيليجرام صاحب الملعب، وإلا الحجز مش هيتأكد.':'')+'</div>';
       if(tg)h+='<a class="btn" href="https://t.me/'+esc(tg)+'?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">ابعت السكرين على تيليجرام</a>';
@@ -357,7 +413,8 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     var c=$('#cpy');if(c)c.onclick=function(){try{navigator.clipboard.writeText(st.instapay).then(function(){c.textContent='اتنسخ'},function(){})}catch(e){}};
   }
   function manageSheet(b){
-    openSheet('<h2>'+esc(b.name)+'</h2><div class="muted">'+esc(pitchName(b.pitch_id))+' · '+esc(b.day)+' · '+esc(hLabel(b.hour))+' – '+esc(hLabel(b.hour+1))+'</div>'+
+    var mem=membersOf(b);
+    openSheet('<h2>'+esc(b.name)+'</h2><div class="muted">'+esc(pitchName(b.pitch_id))+' · '+esc(b.day)+' · '+esc(rangeTxt(mem))+'</div>'+
       (b.phone?'<div>'+contactLinks(b).replace(/^<br>/,'')+'</div>':'')+
       '<div class="muted">الحالة: '+(b.status==='confirmed'?'مؤكد':'مستني تأكيد'+(expired(b)?' (انتهت المهلة)':''))+(b.source==='owner'?' · اتحجز من عندك':'')+' · #'+nAr(b.id)+'</div>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap">'+(b.status==='pending'?'<button class="btn" data-confirm="'+b.id+'" data-then="close">أكّد</button>':'')+'<button class="btn danger" data-release="'+b.id+'" data-then="close">'+(b.status==='pending'?'ارفض':'الغي الحجز')+'</button><button class="btn ghost" data-close>إغلاق</button></div>');
@@ -415,9 +472,12 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
     var d=t.dataset;
     if(d.close!==undefined){closeSheet();return}
     if(d.mode){S.mode=d.mode;S.loaded=false;await refresh(false);return}
-    if(d.day){S.date=d.day;render();return}
-    if(d.pitchPick){S.pitch=Number(d.pitchPick);S.view='book';render();window.scrollTo(0,0);return}
-    if(d.back){S.view='pick';render();window.scrollTo(0,0);return}
+    if(d.day){S.date=d.day;S.sel=null;render();return}
+    if(d.cell){var pp=S.pitches.find(function(x){return x.id===Number(d.pitch)});if(pp){pickCell(pp,parseInt(d.cell,10));render()}return}
+    if(d.clearSel){S.sel=null;render();return}
+    if(d.bookSel){var pz=S.pitches.find(function(x){return S.sel&&x.id===S.sel.pid});var sx=pz&&selFor(pz);if(sx)bookSheet(pz.id,sx.from,false,sx.to);else{S.sel=null;render()}return}
+    if(d.pitchPick){S.pitch=Number(d.pitchPick);S.sel=null;S.view='book';render();window.scrollTo(0,0);return}
+    if(d.back){S.sel=null;S.view='pick';render();window.scrollTo(0,0);return}
     if(d.otab){S.otab=d.otab;render();return}
     if(d.act==='settings'){settingsSheet();return}
     if(d.act==='logout'){await sb.auth.signOut();S.owner=false;S.acc={all:false,ids:[]};S.mode='customer';S.loaded=false;location.hash='';await refresh(false);return}
@@ -429,8 +489,8 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
       if(S.owner&&S.mode==='owner'){if(b)manageSheet(b);else bookSheet(pid,h,true)}
       else if(!S.slots[d.slot])bookSheet(pid,h,false);
       return}
-    if(d.confirm){var u=await sb.from('pb_bookings').update({status:'confirmed'}).eq('id',d.confirm);if(u.error)msg('ماتأكدش. جرّب تاني.','err');if(d.then)closeSheet();await refresh();return}
-    if(d.release){var x=await sb.from('pb_bookings').delete().eq('id',d.release);if(x.error)msg('ماتلغاش. جرّب تاني.','err');if(d.then)closeSheet();await refresh();return}
+    if(d.confirm){var fb=findB(d.confirm),uq=sb.from('pb_bookings').update({status:'confirmed'});var u=await(fb&&fb.grp?uq.eq('grp',fb.grp):uq.eq('id',d.confirm));if(u.error)msg('ماتأكدش. جرّب تاني.','err');if(d.then)closeSheet();await refresh();return}
+    if(d.release){var rb=findB(d.release),dq=sb.from('pb_bookings').delete();var x=await(rb&&rb.grp?dq.eq('grp',rb.grp):dq.eq('id',d.release));if(x.error)msg('ماتلغاش. جرّب تاني.','err');if(d.then)closeSheet();await refresh();return}
   });
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
   $('#sheet').addEventListener('click',function(e){if(e.target===this)closeSheet()});
