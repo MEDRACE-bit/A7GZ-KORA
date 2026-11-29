@@ -163,7 +163,7 @@ var SUPABASE_ANON_KEY = 'sb_publishable_PDsygUZSKZyTZMK77QSV6A_jqYv7CrY';
   var busy=false;
   async function refresh(full){
     if(busy)return;busy=true;
-    try{if(full)await loadStatic();await loadSlots();msg('');}catch(e){if(!S.loaded)msg('مقدرناش نوصل للمواعيد دلوقتي. جرّب تاني بعد شوية.','err')}
+    try{if(full)await loadStatic();await loadSlots();msg('');}catch(e){console.error(e);if(!S.loaded)msg('مقدرناش نوصل للمواعيد دلوقتي. جرّب تاني بعد شوية.'+(e&&e.message?' ('+e.message+')':''),'err')}
     busy=false;render();
   }
   function expired(b){return b.status==='pending'&&(Date.now()-new Date(b.created_at).getTime())>S.settings.hold_minutes*60000}
